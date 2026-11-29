@@ -10,11 +10,14 @@
 // サーボはモード 1（速度閉ループ）に設定済み。ここでは GOAL_SPEED へ
 // steps/s を書くだけで、ヒンジ補正も不感帯もない（前後同一の指令則）。
 //
-// 左右の ID と符号は取り付けで決まる。車体を持ち上げて前進指令を出し、
-// 進むべき向きに回らない側の符号を -1 にする。ID が逆なら ID も入れ替える。
+// 左右の ID は実車の取り付けどおり（2026-11-29 確認）：右 = ID 1、左 = ID 2。
+// 符号：左だけを正で回すと車体が上から見て時計回りに回る（＝左輪の正が
+// 車体の前進）ことを実測で確認した。サーボは左右で鏡向きに付くので、
+// 右輪は同じ正では後進になるはずで、符号を反転させる。持ち上げテストで
+// 違っていたら SIGN_RIGHT を +1 に戻す。
 static const int ID_RIGHT = 1;
 static const int ID_LEFT = 2;
-static const int SIGN_RIGHT = 1;
+static const int SIGN_RIGHT = -1;
 static const int SIGN_LEFT = 1;
 
 static const uint8_t ADDR_TORQUE_ENABLE = 40;
