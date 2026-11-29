@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Stop flycar_q on the Uno Q, copy this tree, and start it again.
+# Stop every app running on the Uno Q, copy this tree, and start flycar_q.
 #
 # Python and python/flycar are bind-mounted at /app, so a Python-only
 # copy runs on the next start. app.yaml and sketch/ are hashed. When
@@ -11,7 +11,9 @@
 # keeps the cache: the last deploy already compiled this sketch.
 # app start refuses while a container for this app is still running,
 # and app stop can report success after resetting the microcontroller
-# with that container left up. Remove it before start.
+# with that container left up. Remove it before start. The stop and
+# container removal cover every app under ~/ArduinoApps, so a leftover
+# sts3032_test or motor_adjust cannot hold the board when flycar_q starts.
 #
 #   scripts/deploy_flycar_q.sh
 #   scripts/deploy_flycar_q.sh --rebuild
@@ -60,8 +62,16 @@ if [[ ! "$sketch_hash" =~ ^[0-9a-f]{64}$ ]]; then
   exit 1
 fi
 
-echo "stop ${host}:~/${remote}"
-"${ssh[@]}" "$host" "arduino-app-cli app stop ~/${remote}" || true
+echo "stop any running app on ${host}"
+"${ssh[@]}" "$host" '
+  for app in "$HOME"/ArduinoApps/*/; do
+    [ -d "$app" ] || continue
+    app=${app%/}
+    echo "stop ${app}"
+    arduino-app-cli app stop "${app}" || true
+  done
+  docker ps -aq --filter label=cc.arduino.app.path | xargs -r docker rm -f || true
+' || true
 
 echo "copy src/flycar_q"
 tar -C "$root/src/flycar_q" \
