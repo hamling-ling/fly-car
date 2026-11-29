@@ -194,7 +194,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description="STS3032 ベンチ測定（項目 1/2/4）")
     ap.add_argument("--port", default=None,
                     help="URT2 のポート (例: COM5, /dev/ttyUSB0)")
-    ap.add_argument("--ids", type=int, nargs=2, default=list(DEFAULT_IDS),
+    ap.add_argument("--ids", type=int, nargs="+", default=list(DEFAULT_IDS),
                     help="左右の ID（既定: 1 2）")
     ap.add_argument("--rpm", type=float, default=48.0,
                     help="指令 RPM（既定: 48。後進は負値）")

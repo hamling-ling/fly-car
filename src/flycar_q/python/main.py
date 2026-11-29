@@ -19,7 +19,7 @@ from arduino.app_utils import App, Bridge
 
 from flycar.behavior import Plant, blue_yaw_scale, catch_up_steps
 from flycar.occupancy import Counts
-from flycar.pulse import wheel_pulses
+from flycar.sts3032 import wheel_steps as wheel_pulses
 
 from camera import Eye
 from config import COUNT_S, DETAIL_S, LOG_S, MIRROR, TICK_S

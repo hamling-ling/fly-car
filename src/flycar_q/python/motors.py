@@ -1,9 +1,9 @@
-"""Send wheel pulses to the sketch. Arguments are right, then left.
+"""Send wheel speeds to the sketch. Arguments are right, then left.
 
-Each forward wheel is dropped to 0 when its law pulse is below the table
-start threshold, then the left command is read off the straight-line hinge
-and held at that threshold if the hinge took it under. The returned pair
-is what was passed to setMotorSpeed.
+STS3032 path: the values are servo steps per second (see flycar.sts3032).
+The servo's own speed closed loop holds them, so there is no hinge
+correction and no deadband table here; the pair is passed to
+setMotorSpeed unchanged and returned as sent.
 """
 
 from __future__ import annotations
@@ -12,11 +12,12 @@ import time
 
 from arduino.app_utils import Bridge
 
-from flycar.hinge import calibrated_command
+from flycar.sts3032 import MAX_STEPS
 
 
 def send(right: int, left: int) -> tuple[int, int] | None:
-    right, left = calibrated_command(right, left)
+    right = max(-MAX_STEPS, min(MAX_STEPS, right))
+    left = max(-MAX_STEPS, min(MAX_STEPS, left))
     try:
         Bridge.call("setMotorSpeed", right, left)
     except Exception as exc:
