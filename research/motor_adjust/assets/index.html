@@ -145,32 +145,32 @@
         <div class="row right" data-name="forward_right">
           <h2>右の前進</h2>
           <div class="controls">
-            <input type="range" min="0" max="255" step="1" value="150" aria-label="右の前進">
-            <input type="number" min="0" max="255" step="1" value="150" inputmode="numeric">
+            <input type="range" min="0" max="100" step="1" value="48" aria-label="右の前進">
+            <input type="number" min="0" max="100" step="1" value="48" inputmode="numeric">
           </div>
           <p class="sent"></p>
         </div>
         <div class="row left" data-name="forward_left">
           <h2>左の前進</h2>
           <div class="controls">
-            <input type="range" min="0" max="255" step="1" value="149" aria-label="左の前進">
-            <input type="number" min="0" max="255" step="1" value="149" inputmode="numeric">
+            <input type="range" min="0" max="100" step="1" value="48" aria-label="左の前進">
+            <input type="number" min="0" max="100" step="1" value="48" inputmode="numeric">
           </div>
           <p class="sent"></p>
         </div>
         <div class="row right" data-name="back_right">
           <h2>右の後退</h2>
           <div class="controls">
-            <input type="range" min="0" max="255" step="1" value="91" aria-label="右の後退">
-            <input type="number" min="0" max="255" step="1" value="91" inputmode="numeric">
+            <input type="range" min="0" max="100" step="1" value="48" aria-label="右の後退">
+            <input type="number" min="0" max="100" step="1" value="48" inputmode="numeric">
           </div>
           <p class="sent"></p>
         </div>
         <div class="row left" data-name="back_left">
           <h2>左の後退</h2>
           <div class="controls">
-            <input type="range" min="0" max="255" step="1" value="77" aria-label="左の後退">
-            <input type="number" min="0" max="255" step="1" value="77" inputmode="numeric">
+            <input type="range" min="0" max="100" step="1" value="48" aria-label="左の後退">
+            <input type="number" min="0" max="100" step="1" value="48" inputmode="numeric">
           </div>
           <p class="sent"></p>
         </div>
@@ -179,7 +179,7 @@
         <span id="motion">停止</span>
         <span>今 右 <strong id="now-right">0</strong>　左 <strong id="now-left">0</strong></span>
       </div>
-      <p class="hint">この数が <code>setMotorSpeed</code> にそのまま渡る。前進は正、後退は負。前進は 150 まで、後退は 100 までにすると、今回の車輪では左右が揃いやすい。</p>
+      <p class="hint">この数が <code>setMotorSpeed</code> に RPM で渡る。前進は正、後退は負。STS3032 は速度閉ループで左右が揃うので、直進の基準は左右同値。</p>
     </section>
     <section class="panel">
       <div class="pad" id="pad">
@@ -241,10 +241,10 @@
     const NAMES = ["forward_right", "forward_left", "back_right", "back_left"];
     const STORE = "motor-adjust-direct-v1";
     const commands = {
-      forward_right: 150,
-      forward_left: 149,
-      back_right: 91,
-      back_left: 77,
+      forward_right: 48,
+      forward_left: 48,
+      back_right: 48,
+      back_left: 48,
     };
     const sources = new Set();
     const held = new Set();
@@ -257,15 +257,12 @@
     function clamp(value) {
       const n = Number(value);
       if (!Number.isInteger(n) || n < 0) return 0;
-      if (n > 255) return 255;
+      if (n > 100) return 100;
       return n;
     }
 
-    function microseconds(command) {
-      const span = Math.trunc((Math.abs(command) / 255) * 500);
-      if (command > 0) return 1500 + span;
-      if (command < 0) return 1500 - span;
-      return 1500;
+    function stepsPerSecond(command) {
+      return Math.round((Math.abs(command) * 4096) / 60);
     }
 
     function signed(direction, forwardMag, backMag) {
@@ -312,7 +309,7 @@
       if (!saved) return;
       for (const name of NAMES) {
         const n = Number(saved[name]);
-        if (Number.isInteger(n) && n >= 0 && n <= 255) commands[name] = n;
+        if (Number.isInteger(n) && n >= 0 && n <= 100) commands[name] = n;
       }
       writeFields();
     }
@@ -330,7 +327,7 @@
         const sign = name.startsWith("back") ? -1 : 1;
         const command = sign * commands[name];
         const row = document.querySelector('.row[data-name="' + name + '"]');
-        row.querySelector(".sent").textContent = "送る値 " + command + "（" + microseconds(command) + " µs）";
+        row.querySelector(".sent").textContent = "送る値 " + command + " RPM（" + stepsPerSecond(command) + " steps/s）";
       }
       const now = sentNow();
       document.getElementById("now-right").textContent = String(now[0]);
@@ -346,7 +343,7 @@
       const raw = input.value.trim();
       if (!/^\d+$/.test(raw)) return null;
       const n = Number(raw);
-      if (n > 255) return null;
+      if (n > 100) return null;
       return n;
     }
 

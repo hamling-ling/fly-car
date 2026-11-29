@@ -1,7 +1,7 @@
 """十字キーで車輪を動かし、マイコンへ渡す左右の指令を直接入れる。
 
-カメラは使わない。setMotorSpeed の引数は右、左で、正が前進、負が後退。
-左モーターの +/- は逆つなぎなので、スケッチが左右とも 1500 µs より長くして前進にする。
+カメラは使わない。setMotorSpeed の引数は右、左の RPM で、正が前進、
+負が後退（STS3032 版：スケッチが steps/s に換算してサーボバスへ送る）。
 ブラウザからの指令が WATCHDOG_S 秒途切れたら止める。
 """
 
@@ -17,6 +17,7 @@ from curve import clean_limit, direct_commands
 from straight import BODY_MM, group_rows, make_trial
 
 WATCHDOG_S = 0.45
+RPM_LIMIT = 100  # スケッチ側の上限と揃える
 
 ui = WebUI()
 lock = threading.Lock()
@@ -58,6 +59,8 @@ def _trials() -> dict:
 
 
 def set_target(right: int, left: int, reason: str = "") -> dict:
+    right = max(-RPM_LIMIT, min(RPM_LIMIT, int(right)))
+    left = max(-RPM_LIMIT, min(RPM_LIMIT, int(left)))
     with lock:
         state["last"] = time.monotonic()
         state["right"] = right
@@ -82,10 +85,10 @@ def drive(
     down: int = 0,
     left: int = 0,
     right: int = 0,
-    forward_right: int = 150,
-    forward_left: int = 149,
-    back_right: int = 91,
-    back_left: int = 77,
+    forward_right: int = 48,
+    forward_left: int = 48,
+    back_right: int = 48,
+    back_left: int = 48,
 ) -> dict:
     with lock:
         if state["busy"]:
@@ -95,10 +98,10 @@ def drive(
         bool(down),
         bool(left),
         bool(right),
-        _int(forward_right, 150),
-        _int(forward_left, 149),
-        _int(back_right, 91),
-        _int(back_left, 77),
+        _int(forward_right, 48),
+        _int(forward_left, 48),
+        _int(back_right, 48),
+        _int(back_left, 48),
     )
     return set_target(sent_right, sent_left)
 
@@ -116,10 +119,10 @@ def status() -> dict:
         }
 
 
-def run_forward(right: int = 150, left: int = 149, ms: int = 800) -> dict:
+def run_forward(right: int = 48, left: int = 48, ms: int = 800) -> dict:
     """前進の左右を、指定したミリ秒だけ送る。止めるのは loop。"""
-    command_right = clean_limit(_int(right, 150))
-    command_left = clean_limit(_int(left, 149))
+    command_right = max(0, min(RPM_LIMIT, _int(right, 48)))
+    command_left = max(0, min(RPM_LIMIT, _int(left, 48)))
     duration = _int(ms, 800)
     if duration < 200:
         duration = 200
