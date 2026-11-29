@@ -297,6 +297,7 @@ void loop() {
   char c = (char)Monitor.read();
   static bool awaitId = false;
   if (awaitId) {
+    if (c == '\n' || c == '\r') return;  // 'd' の送信に付いてくる改行で待ちを解除しない
     awaitId = false;
     if (c >= '0' && c <= '9') {
       targetId = (uint8_t)(c - '0');
