@@ -43,6 +43,9 @@ STEPS_PER_REV = 4096
 BAUDRATE = 1_000_000
 
 DEFAULT_IDS = (1, 2)  # 右=1、左=2（bench-plan §2 の例）
+# 実車での車体前進の符号（スケッチ motors.cpp の SIGN と一致）。
+# 右 ID1 は生の正、左 ID2 は生の負が車体の前進。
+CAR_FORWARD_SIGN = {1: 1, 2: -1}
 
 
 def rpm_to_steps(rpm):
@@ -142,14 +145,17 @@ class Bench:
         for scs_id in self.ids:
             self.write1(scs_id, ADDR_TORQUE_ENABLE, 1)
 
-    def set_speed_all(self, rpm):
-        """両輪へ同じ速度を SyncWrite。feetech-servo-sdk には WriteSpe が無いので
-        汎用層（GroupSyncWrite）で GOAL_SPEED 46–47 に書く。"""
-        value = rpm_to_goal_value(rpm)
+    def set_speed_all(self, rpm, signs=None):
+        """両輪へ同じ速さを SyncWrite。feetech-servo-sdk には WriteSpe が無いので
+        汎用層（GroupSyncWrite）で GOAL_SPEED 46–47 に書く。
+        signs があれば ID ごとに符号を掛ける（車載の直進テスト用）。"""
         sync = self.scs.GroupSyncWrite(
             self.port_handler, self.packet_handler,
             ADDR_GOAL_SPEED, 2)
+        value = None
         for scs_id in self.ids:
+            sign = (signs or {}).get(scs_id, 1)
+            value = rpm_to_goal_value(rpm * sign)
             if not sync.addParam(scs_id, to_bytes_2(value)):
                 raise RuntimeError(f"ID {scs_id} の addParam に失敗しました")
         if sync.txPacket() != self.scs.COMM_SUCCESS:
@@ -202,6 +208,9 @@ def main(argv=None):
                     help="回す秒数（既定: 5）")
     ap.add_argument("--check", action="store_true",
                     help="回さず ping + モード/電圧の読みだけ")
+    ap.add_argument("--straight", action="store_true",
+                    help="車載の直進テスト: ID ごとに車体前進の符号で同じ速さを送り、"
+                         "読みも車体前進の向きに直して表示する")
     ap.add_argument("--stop", action="store_true", help="両輪を止めるだけ")
     ap.add_argument("--self-test", action="store_true",
                     help="ハード無しで RPM <-> 指令値の換算だけ確認")
@@ -235,14 +244,19 @@ def main(argv=None):
             return 0
 
         bench.torque_on()
-        goal = bench.set_speed_all(args.rpm)
+        signs = CAR_FORWARD_SIGN if args.straight else None
+        goal = bench.set_speed_all(args.rpm, signs)
+        mode = "（車体前進の直進モード）" if args.straight else ""
         print(f"指令: {args.rpm:+.0f} RPM -> GOAL_SPEED={goal} "
-              f"(ID {args.ids}) を {args.seconds:.0f} 秒回します")
+              f"(ID {args.ids}) を {args.seconds:.0f} 秒回します{mode}")
         samples = {scs_id: [] for scs_id in args.ids}
         t_end = time.time() + args.seconds
         try:
             while time.time() < t_end:
                 speeds = bench.read_speeds()
+                if args.straight:
+                    speeds = {i: v * CAR_FORWARD_SIGN.get(i, 1)
+                              for i, v in speeds.items()}
                 try:
                     loads = bench.read_loads()
                 except Exception:
