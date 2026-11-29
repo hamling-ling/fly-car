@@ -17,8 +17,11 @@ center the factor is 1, so the fractions pass through. The wheels do not
 read the centroid or the concentrations. The left wheel is ``k`` times the
 right DNa02 rate minus the right DNp01 rate, and the right wheel swaps the
 sides. ``k`` is ``FORWARD_PER_HZ``. DNa02 drives forward and DNp01 drives
-reverse. One side firing alone stops the near wheel, so the turning radius
-stays at least half the track. Equal rates stay straight. ``MOVE_MPS`` is
+reverse. One side firing alone zeroes the near wheel in the raw readout.
+``scale_steering`` then shrinks the approach pair's difference around its
+mean, so a one-sided approach arcs with a turning radius of at least
+``TRACK / (2 * STEER_GAIN)`` instead of pivoting; the unshaped escape pair
+keeps the half-track floor. Equal rates stay straight. ``MOVE_MPS`` is
 the speed of one cell at its refractory rate. A paper held in front fills
 about 0.10 of each eye. ``BETA`` of 0.45 puts both of those currents just
 over threshold, so the paper crawls. A speck of 0.01 at the center stays
