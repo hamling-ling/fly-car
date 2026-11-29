@@ -76,8 +76,10 @@ COUNT_FLOOR = 0.04
 # same speck at an edge is scaled with the other fractions.
 # poster/draw_fig5.py keeps 0.70 for the DNa02 current. One cell at the
 # refractory rate is a wheel command of ±MOVE_MPS. FORWARD_PER_HZ is the
-# poster's k in equations (17) and (18). 0.0009 m/s per hertz is 1.5 times
-# the previous 0.0006, so MOVE_MPS is 0.15.
+# poster's k in equations (17) and (18). 0.0003 was chosen on 2026-11-15
+# for the FM90 drive, so MOVE_MPS was 0.05. On 2026-11-29, with the
+# STS3032 closed-loop drive, it was raised 4.5 times to 0.00135, so
+# MOVE_MPS is 0.225: relax boldly first, tighten from run logs if needed.
 N_ORN = 1.0
 C0 = 0.05
 ALPHA = 4.0
@@ -89,10 +91,15 @@ BETA = 0.45
 # this factor reaches a wheel only by changing the current.
 KAPPA = 1.5
 # Body-yaw cap after the wheel filter, in rad/s. The poster's ω_safe.
-# One-sided red peaks near 1.15. Red and blue together can reach about 2.4.
-# 1.5 sits between them, so a red sheet alone does not trip it.
-OMEGA_SAFE = 1.5
-FORWARD_PER_HZ = 0.0003
+# At FORWARD_PER_HZ 0.0003, one-sided red peaked near 1.15 and red and
+# blue together near 2.4, and 1.5 sat between them. The peaks scale with
+# FORWARD_PER_HZ, so at 0.00135 they are about 5.2 and 10.8. 6.75 keeps
+# the same placement: a red sheet alone does not trip it. The 1.5 value
+# was sized for the FM90 era of rough motors and slow command updates;
+# this cap is a safety ceiling, not a steering shaper, and is a candidate
+# to tighten from STS3032 run logs.
+OMEGA_SAFE = 6.75
+FORWARD_PER_HZ = 0.00135
 # Refractory period 5 ms plus the step that crosses threshold is 6 ms.
 FULL_RATE = 1.0 / 0.006
 MOVE_MPS = FORWARD_PER_HZ * FULL_RATE
