@@ -200,7 +200,7 @@
       <h2>直進の計測</h2>
       <div class="measure">
         <label>秒
-          <input id="trial-sec" type="number" min="0.2" max="3" step="0.1" value="0.8">
+          <input id="trial-sec" type="number" min="0.2" max="10" step="0.1" value="0.8">
         </label>
         <label>前 mm
           <input id="front-mm" type="number" step="1" inputmode="decimal">
@@ -577,8 +577,8 @@
     async function measure() {
       disarmClear();
       const sec = mmOf("trial-sec");
-      if (sec === null || sec < 0.2 || sec > 3) {
-        trialNote.textContent = "秒は 0.2 から 3";
+      if (sec === null || sec < 0.2 || sec > 10) {
+        trialNote.textContent = "秒は 0.2 から 10";
         return;
       }
       const ms = Math.round(sec * 1000);

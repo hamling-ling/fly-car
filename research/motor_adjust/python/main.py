@@ -126,8 +126,8 @@ def run_forward(right: int = 48, left: int = 48, ms: int = 800) -> dict:
     duration = _int(ms, 800)
     if duration < 200:
         duration = 200
-    if duration > 3000:
-        duration = 3000
+    if duration > 10000:
+        duration = 10000
     now = time.monotonic()
     with lock:
         if state["busy"]:
