@@ -10,19 +10,17 @@ flowchart TB
   cam["Sunplus 2K AutoFocus Webcam"]
   uno["Arduino UNO Q"]
   aa["単三乾電池 4 本"]
-  smc["FEETECH FT-SMC-2CH"]
-  right["FEETECH FM90（右）"]
-  left["FEETECH FM90（左）"]
+  urt["FEETECH FE-URT2"]
+  right["FEETECH STS3032（右）"]
+  left["FEETECH STS3032（左）"]
 
   pack -->|給電| hub
   cam -->|USB| hub
   hub -->|USB-C。電源とホスト| uno
-  aa -->|電源| smc
-  uno -->|右の信号 D3| smc
-  uno -->|左の信号 D5| smc
-  uno -->|GND| smc
-  smc -->|出力| right
-  smc -->|プラスとマイナスは逆| left
+  aa -->|電源 6 V| urt
+  uno -->|シリアル D0/D1| urt
+  urt -->|サーボバス| right
+  right -->|デイジーチェーン| left
 ```
 
 部品は次のとおりである。
@@ -32,8 +30,8 @@ flowchart TB
 | Arduino UNO Q | 1 | |
 | Sunplus 2K AutoFocus Webcam | 1 | USB Web カメラ |
 | ASUS USB Type-C Hub | 1 | |
-| FEETECH FT-SMC-2CH | 1 | 2WD Mini Robot Mobile Platform Kit |
-| FEETECH FM90 |2 | 2WD Mini Robot Mobile Platform Kit |
+| FEETECH FE-URT2 | 1 | サーボバス変換 |
+| FEETECH STS3032 |2 | 速度制御サーボ（エンコーダ付き） |
 | モバイルバッテリー | 1 | |
 | 単三乾電池 | 4 | |
 
@@ -53,7 +51,7 @@ classDiagram
     class Color
     class Loom
     class Plant
-    class Pulses
+    class Steps
   }
   namespace MCUSketch {
     class Motors
@@ -63,10 +61,10 @@ classDiagram
   Color "1" *-- "1" Loom
   Color ..> Camera
   Plant ..> Color
-  Pulses ..> Plant
+  Steps ..> Plant
   Face ..> Color
-  Face ..> Pulses
-  Pulses ..> Motors : Bridge
+  Face ..> Steps
+  Steps ..> Motors : Bridge
   Face ..> Matrix : Bridge
   Face ..> Lamps : Bridge
 ```
@@ -79,9 +77,9 @@ classDiagram
 | Color | 左右の眼の赤と青を数える |
 | Loom | 青の拡大から電流を出す |
 | Plant | 膜と車輪のフィルタを進める |
-| Pulses | 速さをパルスにする |
+| Steps | 速さを steps/s にする |
 | Face | 絵とランプの色を決める |
-| Motors | パルスを車輪に書く |
+| Motors | steps/s をサーボバスに書く |
 | Matrix | 点マトリクスを灯す |
 | Lamps | RGB を灯す |
 
@@ -106,11 +104,12 @@ flowchart TB
   end
   subgraph drive [車輪]
     law["赤は両輪を前へ。青は反対側だけ"]
+    steer["接近の左右差を縮める"]
     guard["赤が左右の範囲とも満ちていれば速度 0"]
-    pulse["wheel_pulses。右、左のパルス"]
-    mcu["スケッチ。右が D3、左が D5"]
+    pulse["wheel_steps。右、左の steps/s"]
+    mcu["スケッチ。シリアルでサーボバスへ"]
   end
-  face["点マトリクスと RGB。占有と、送ったパルス"]
+  face["点マトリクスと RGB。占有と、送った指令"]
   eye --> halves
   halves --> redL
   halves --> redR
@@ -123,7 +122,8 @@ flowchart TB
   dnaR --> law
   dnpL --> law
   dnpR --> law
-  law --> guard
+  law --> steer
+  steer --> guard
   guard --> pulse
   pulse --> mcu
   redL --> face
@@ -141,7 +141,7 @@ sequenceDiagram
   participant Color
   participant Loom
   participant Plant
-  participant Pulses
+  participant Steps
   participant Face
   participant Motors
   participant Matrix
@@ -158,8 +158,8 @@ sequenceDiagram
   opt membrane period
     App->>Plant: steps
     Plant-->>App: speeds
-    App->>Pulses: wheel_pulses
-    Pulses-->>App: pulses
+    App->>Steps: wheel_steps
+    Steps-->>App: steps/s
     App->>Motors: setMotorSpeed
   end
   opt new count

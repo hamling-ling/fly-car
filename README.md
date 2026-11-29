@@ -64,11 +64,11 @@ python3 -m pytest tests/test_behavior.py tests/test_fov.py
 
 ### 実機
 
-本番のアプリは `src/flycar_q/` にあり、起動方法は [src/flycar_q/README.md](src/flycar_q/README.md) にある。カメラのフレームは `COUNT_S` ごとに読み、膜は `TICK_S` ごとに `Plant.steps` を呼んでパルスをマイコンへ送る。二つの定数は `src/flycar_q/python/config.py` にある。
+本番のアプリは `src/flycar_q/` にあり、起動方法は [src/flycar_q/README.md](src/flycar_q/README.md) にある。カメラのフレームは `COUNT_S` ごとに読み、膜は `TICK_S` ごとに `Plant.steps` を呼んで steps/s をマイコンへ送る。二つの定数は `src/flycar_q/python/config.py` にある。
 
 色の範囲は `src/flycar/color_thresholds.json` にあり、`occupancy.py` が読む。`research/color_capture_q/fit_thresholds.py` が色紙の4点からこのファイルを書く。
 
-床での走行と、m/s からパルスへの倍率は、まだ合わせていない。ラジコンとモーターの確認は `research/` に残してある。マイコンへ渡す左右の指令をその場で入れるアプリは [research/motor_adjust/README.md](research/motor_adjust/README.md)。直進に揃えた上限、マイコンへ送った指令、前進と後退の生値は [research/notebooks/straight_limits.ipynb](research/notebooks/straight_limits.ipynb)。ラジコンのページでは、その折れ線を右から左への変換としてオンにできる。`src/flycar_q` は送信直前に、同じ折れ線で左の指令を置き換える。
+床での走行の実測はまだしていない。m/s から steps/s への換算は `src/flycar/sts3032.py` が車輪径の名目値で行う。ラジコンとモーターの確認は `research/` に残してある。マイコンへ渡す左右の指令をその場で入れるアプリは [research/motor_adjust/README.md](research/motor_adjust/README.md)。FM90 時代の直進の折れ線とその計測は [research/notebooks/straight_limits.ipynb](research/notebooks/straight_limits.ipynb) に残してあるが、STS3032 の駆動では使わない（サーボ内部の速度制御で左右がそろうため）。
 
 ## 内容物
 
@@ -79,7 +79,8 @@ python3 -m pytest tests/test_behavior.py tests/test_fov.py
 | `src/flycar/behavior.py` | 左右の眼の赤の濃度と、青の視角・拡大から、左右の車輪速度。膜と車輪の刻みはファイルの先頭 |
 | `src/flycar/loom.py` | 青の領域から、LC4 と LPLC2 を経て DNp01 の電流を出す |
 | `src/flycar/occupancy.py` | カメラ画像の赤と青を、中央で重なる左右の眼の範囲で数える。色の範囲は隣の `color_thresholds.json` |
-| `src/flycar/pulse.py` | 車輪の m/s をサーボのパルスにする |
+| `src/flycar/sts3032.py` | 車輪の m/s を STS3032 の steps/s にする |
+| `src/flycar/pulse.py` | 車輪の m/s をサーボのパルスにする（FM90 時代の換算。実機の経路では使わない） |
 | `src/flycar/fov.py` | 地面の球をカメラへ投影し、車を進める |
 | `src/flycar/view.py` | 俯瞰、カメラ、ニューロンの図 |
 | `research/notebooks/fov_sim.ipynb` | 基準の 1 場面 |
