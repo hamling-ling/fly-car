@@ -6,7 +6,9 @@ Run from the repository root:
 
 Each test holds one pair of eye-range concentrations. The view does not
 move with the car. Heading 0 faces +x, positive heading is left, and
-positive y is left. A one-eyed red stops the near wheel and drives the far wheel.
+positive y is left. A one-eyed red arcs: ``scale_steering`` keeps the
+approach pair's mean and shrinks its difference by ``STEER_GAIN``, so
+both wheels drive forward and the far wheel leads.
 """
 
 from __future__ import annotations
@@ -26,6 +28,7 @@ from flycar.behavior import (
     Hold,
     FORWARD_PER_HZ,
     OMEGA_SAFE,
+    STEER_GAIN,
     catch_up_steps,
     KAPPA,
     dna_current,
@@ -101,25 +104,29 @@ class TestRed:
         assert got.v_left > got.v_right > 0.02
         assert got.x > 0.02
 
-    def test_right_red_stops_the_near_wheel(self) -> None:
-        """右の赤は左輪だけが前へ出て、右輪は止まり、頭は右へ向く。"""
+    def test_right_red_arcs_toward_the_red(self) -> None:
+        """右の赤は両輪が前へ出て、近い右輪は遅く、頭は右へ向く。"""
         got = show(RIGHT_RED, NO_BLUE)
         assert dna_current(*RIGHT_RED)[0] < 0.0
         assert dna_current(*RIGHT_RED)[1] > 1.0
         assert got.mode == "cruise"
         assert got.v_left > 0.02
-        assert got.v_right == pytest.approx(0.0, abs=1e-6)
-        assert got.omega == pytest.approx(-MOVE_MPS / TRACK, rel=0.01)
+        assert got.v_right == pytest.approx(
+            got.v_left * (1.0 - STEER_GAIN) / (1.0 + STEER_GAIN), rel=0.02
+        )
+        assert got.omega == pytest.approx(-STEER_GAIN * MOVE_MPS / TRACK, rel=0.02)
         assert abs(got.omega) < OMEGA_SAFE
         assert got.heading < -0.10
 
-    def test_left_red_stops_the_near_wheel(self) -> None:
-        """左の赤は右輪だけが前へ出て、左輪は止まり、頭は左へ向く。"""
+    def test_left_red_arcs_toward_the_red(self) -> None:
+        """左の赤は両輪が前へ出て、近い左輪は遅く、頭は左へ向く。"""
         got = show(LEFT_RED, NO_BLUE)
         assert got.mode == "cruise"
         assert got.v_right > 0.02
-        assert got.v_left == pytest.approx(0.0, abs=1e-6)
-        assert got.omega == pytest.approx(MOVE_MPS / TRACK, rel=0.01)
+        assert got.v_left == pytest.approx(
+            got.v_right * (1.0 - STEER_GAIN) / (1.0 + STEER_GAIN), rel=0.02
+        )
+        assert got.omega == pytest.approx(STEER_GAIN * MOVE_MPS / TRACK, rel=0.02)
         assert abs(got.omega) < OMEGA_SAFE
         assert got.heading > 0.10
 
@@ -143,8 +150,7 @@ class TestQuiet:
         assert dna_current(0.0, 0.02)[1] > 1.0
         got = show((0.0, 0.02), NO_BLUE)
         assert got.mode == "cruise"
-        assert got.v_left > 0.0
-        assert got.v_right == pytest.approx(0.0, abs=1e-6)
+        assert got.v_left > got.v_right > 0.0
         assert got.heading < 0.0
 
 
@@ -212,7 +218,7 @@ class TestWheels:
 
     def test_rotation_cap_keeps_the_mean(self) -> None:
         """安全上限を超える左右差は、平均の速さを残して差だけを縮める。"""
-        left, right = limit_rotation(0.20, -0.20)
+        left, right = limit_rotation(0.45, -0.45)
         assert 0.5 * (left + right) == pytest.approx(0.0)
         assert (right - left) / TRACK == pytest.approx(-OMEGA_SAFE)
         untouched = limit_rotation(0.04, 0.02)
@@ -226,9 +232,9 @@ class TestWheels:
         last = plant._emit(0.0, 0.0, DT)
         for _ in range(1999):
             last = plant._emit(0.0, 0.0, DT)
-        assert last.v_left == pytest.approx(MOVE_MPS)
-        assert last.v_right == pytest.approx(-MOVE_MPS)
-        assert last.omega == pytest.approx(-2.0 * MOVE_MPS / TRACK)
+        assert last.v_left == pytest.approx(MOVE_MPS * (1.0 + STEER_GAIN) / 2.0)
+        assert last.v_right == pytest.approx(-MOVE_MPS * (1.0 + STEER_GAIN) / 2.0)
+        assert last.omega == pytest.approx(-(1.0 + STEER_GAIN) * MOVE_MPS / TRACK)
         assert last.speed == pytest.approx(0.0, abs=1e-9)
         assert abs(last.omega) < OMEGA_SAFE
         state = (plant.wheel_right - plant.wheel_left) / TRACK
@@ -241,9 +247,9 @@ class TestWheels:
         last = plant._emit(0.0, 0.0, DT)
         for _ in range(1999):
             last = plant._emit(0.0, 0.0, DT)
-        assert last.v_left == pytest.approx(MOVE_MPS)
-        assert last.v_right == pytest.approx(0.0, abs=1e-9)
-        assert last.omega == pytest.approx(-MOVE_MPS / TRACK)
+        assert last.v_left == pytest.approx(MOVE_MPS * (1.0 + STEER_GAIN) / 2.0)
+        assert last.v_right == pytest.approx(MOVE_MPS * (1.0 - STEER_GAIN) / 2.0)
+        assert last.omega == pytest.approx(-STEER_GAIN * MOVE_MPS / TRACK)
         assert abs(last.omega) < OMEGA_SAFE
 
     def test_a_full_red_stop_overrides_a_large_yaw(self) -> None:
@@ -343,14 +349,14 @@ class TestTogether:
         assert got.omega > MOVE_MPS / TRACK
 
     def test_right_loom_overcomes_a_right_red(self) -> None:
-        """同じ側の loom が片側の赤を上回ると、左輪が後退し、右輪は止まったまま左へ回る。"""
+        """同じ側の loom が片側の赤を上回ると、左輪が後退し、右輪は接近の整形分だけ前へ這いながら左へ回る。"""
         alone = show(RIGHT_RED)
         got = show(RIGHT_RED, loom=LOOM_RIGHT)
         assert alone.omega < 0.0
         assert got.omega > 0.0
         assert got.v_left < 0.0
-        assert got.v_right == pytest.approx(0.0, abs=1e-6)
-        assert got.mode == "back"
+        assert got.v_right > 0.0
+        assert got.mode == "spin"
 
     def test_left_loom_adds_to_a_right_red(self) -> None:
         """右の赤と左の DNp01 は同じ向きに回り、右輪が後退する。"""

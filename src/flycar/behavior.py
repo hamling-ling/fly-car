@@ -28,9 +28,11 @@ wheels call ``wheel_speeds``.
 
 ``Plant`` smooths each wheel with time constant ``TAU_V``. ``wheel_speeds``
 itself is the instantaneous command, so a formula check does not depend on
-filter state. After the filter, ``limit_rotation`` keeps the mean speed and
-shrinks a yaw past ``OMEGA_SAFE``. Ordinary one-sided red stays under that
-cap. ``catch_up_steps`` turns a late camera tick into milliseconds of
+filter state. The approach target's difference is first shrunk around
+its mean by ``scale_steering`` (``STEER_GAIN``); the escape target is
+not shaped. After the filter, ``limit_rotation`` keeps the mean speed
+and shrinks a yaw past ``OMEGA_SAFE``. Ordinary one-sided red stays
+under that cap. ``catch_up_steps`` turns a late camera tick into milliseconds of
 membrane time, and stops at ``CATCH_UP_S`` so one noisy frame cannot run
 the filter for seconds.
 
@@ -99,6 +101,17 @@ KAPPA = 1.5
 # this cap is a safety ceiling, not a steering shaper, and is a candidate
 # to tighten from STS3032 run logs.
 OMEGA_SAFE = 6.75
+# Steering scale on the approach pair's difference, mean kept. 1.0 is
+# the raw readout. One-sided red saturates DNa02 (about 170 Hz against
+# 0), so at the frame edge the approach pair slams between its extremes
+# and, with the filter and loop delay, the approach overshoots and
+# hunts (car log 2026-11-29, about a 2.2 s cycle). 0.5 halves the yaw
+# per correction while the forward speed is untouched: a one-sided red
+# arcs with radius TRACK instead of pivoting on the near wheel. The
+# escape pair is not shaped; a one-sided loom still stops the far
+# wheel. A drive-side shaper like OMEGA_SAFE, not part of the fly
+# circuit.
+STEER_GAIN = 0.5
 FORWARD_PER_HZ = 0.00135
 # Refractory period 5 ms plus the step that crosses threshold is 6 ms.
 FULL_RATE = 1.0 / 0.006
@@ -225,6 +238,20 @@ def limit_rotation(v_left: float, v_right: float) -> tuple[float, float]:
     mean = 0.5 * (left + right)
     sign = 1.0 if omega >= 0.0 else -1.0
     half = sign * OMEGA_SAFE * TRACK / 2.0
+    return mean - half, mean + half
+
+
+def scale_steering(v_left: float, v_right: float) -> tuple[float, float]:
+    """Scale the pair's difference around its mean by ``STEER_GAIN``.
+
+    The mean speed stays, so the forward drive is the raw readout's.
+    Only the turning part shrinks. A gain of 1 returns the pair as it
+    stands.
+    """
+    left = float(v_left)
+    right = float(v_right)
+    mean = 0.5 * (left + right)
+    half = 0.5 * (right - left) * STEER_GAIN
     return mean - half, mean + half
 
 
@@ -386,12 +413,15 @@ class Plant:
             omega = 0.0
             v_left, v_right = 0.0, 0.0
         else:
-            _speed, _omega, target_left, target_right = wheel_speeds(
-                self.dna_l.rate,
-                self.dna_r.rate,
-                self.gf_l.rate,
-                self.gf_r.rate,
+            _s, _o, app_left, app_right = wheel_speeds(
+                self.dna_l.rate, self.dna_r.rate, 0.0, 0.0
             )
+            _s, _o, esc_left, esc_right = wheel_speeds(
+                0.0, 0.0, self.gf_l.rate, self.gf_r.rate
+            )
+            app_left, app_right = scale_steering(app_left, app_right)
+            target_left = app_left + esc_left
+            target_right = app_right + esc_right
             follow = dt / TAU_V
             self.wheel_left += follow * (-self.wheel_left + target_left)
             self.wheel_right += follow * (-self.wheel_right + target_right)
